@@ -20,7 +20,7 @@
     },
     "test:e2e": {
       "cache": false,
-      "env": ["DATABASE_URL", "CI"]
+      "env": ["E2E_DATABASE_URL", "CI"]
     }
   }
 }

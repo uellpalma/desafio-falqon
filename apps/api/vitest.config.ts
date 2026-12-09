@@ -7,6 +7,8 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
     globalSetup: ["./tests/global-setup.ts"],
+    // Todas as suítes usam o mesmo banco e limpam as tabelas entre testes: arquivos em série.
+    fileParallelism: false,
     env: {
       NODE_ENV: "test",
       DATABASE_URL:

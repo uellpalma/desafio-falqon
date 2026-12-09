@@ -1,10 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
+import { API_PORT, API_URL, E2E_DATABASE_URL, WEB_PORT, WEB_URL } from "./env";
 
-// Portas próprias para o E2E, para não colidir com o `pnpm dev`.
-const WEB_PORT = process.env.E2E_WEB_PORT ?? "5174";
-const API_PORT = process.env.E2E_API_PORT ?? "3334";
-const WEB_URL = `http://127.0.0.1:${WEB_PORT}`;
-const API_URL = `http://127.0.0.1:${API_PORT}`;
 const isCI = !!process.env.CI;
 
 export default defineConfig({
@@ -14,18 +10,22 @@ export default defineConfig({
   retries: isCI ? 2 : 0,
   workers: isCI ? 1 : undefined,
   reporter: isCI ? [["github"], ["html", { open: "never" }]] : "list",
+  // Cria um admin único para esta execução (os dados de cada teste usam nomes únicos).
+  globalSetup: "./global-setup.ts",
   use: {
     baseURL: WEB_URL,
+    locale: "pt-BR",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   // Sobe API e Web automaticamente. Requer o Postgres ativo: `pnpm db:up`.
+  // A API usa um banco dedicado, criado e migrado pelo `db:prepare` antes de subir.
   webServer: [
     {
-      command: "pnpm --filter @reseerve/api dev",
+      command: "pnpm --filter @reseerve/api db:prepare && pnpm --filter @reseerve/api dev",
       url: `${API_URL}/health`,
-      env: { PORT: API_PORT, CORS_ORIGIN: WEB_URL },
+      env: { PORT: API_PORT, CORS_ORIGIN: WEB_URL, DATABASE_URL: E2E_DATABASE_URL },
       reuseExistingServer: !isCI,
       timeout: 60_000,
     },

@@ -448,6 +448,8 @@ Then exatamente uma é aceita e sobra um admin
 - `src/scripts/create-admin.ts` — CLI do primeiro admin
 - `tests/helpers.ts` — truncate, factories, `loginAs()`, `fixedClock()`
 - `tests/auth.test.ts`, `invitations.test.ts`, `last-admin.test.ts`, `locations.test.ts`, `resources.test.ts`, `reservations.test.ts`
+- `src/lib/password.test.ts` — hash e verificação de senha
+- `src/scripts/prepare-db.ts` — cria o banco de `DATABASE_URL` se não existir e aplica as migrations (`db:prepare`)
 
 **Web (`apps/web/src/`)**
 
@@ -468,12 +470,14 @@ Then exatamente uma é aceita e sobra um admin
 - `pages/login-page.tsx`, `accept-invite-page.tsx`, `book-page.tsx`, `my-reservations-page.tsx`, `not-found-page.tsx`
 - `pages/admin/invitations-page.tsx`, `locations-page.tsx`, `resources-page.tsx`, `reservations-page.tsx`
 - `components/ui/*` — shadcn: `calendar`, `popover`, `select`, `dialog`, `alert-dialog`, `table`, `tabs`, `sonner`, `dropdown-menu`, `textarea`, `alert`, `empty`, `spinner`, `toggle`, `toggle-group`
-- `components/reservation-form.test.tsx`, `pages/my-reservations-page.test.tsx`, `lib/api.test.ts`
+- `components/reservation-form.test.tsx`, `pages/my-reservations-page.test.tsx`, `lib/api.test.ts`, `lib/slots.test.ts`
 
 **E2E**
 
 - `apps/e2e/tests/reservation-flow.spec.ts`
-- `apps/e2e/global-setup.ts` — cria o admin de teste
+- `apps/e2e/tests/support.ts` — login, convite, montagem do cenário pela API e seleção de horário
+- `apps/e2e/global-setup.ts` — cria um admin novo por execução pelo CLI `admin:create`
+- `apps/e2e/env.ts` — portas e URL do banco do E2E
 
 #### Arquivos modificados
 
@@ -488,7 +492,12 @@ Then exatamente uma é aceita e sobra um admin
 - `apps/web/src/lib/api.ts` — `ApiError` com `code` e `details` a partir de `errorResponseSchema`, `apiSend` para respostas sem corpo, `isApiError()`; sempre envia JSON; `credentials: "same-origin"`
 - `apps/web/src/lib/query-client.ts` — 401 `UNAUTHENTICATED` em qualquer query/mutation zera o usuário em cache (volta ao login); sem retry em 4xx
 - `apps/web/package.json` — `react-router`, `react-day-picker`, `sonner`, `next-themes`, `date-fns`
-- `apps/e2e/playwright.config.ts` — `globalSetup` e banco do E2E
+- `apps/e2e/playwright.config.ts` — `globalSetup`, `locale: pt-BR` e banco do E2E (`db:prepare` antes de subir a API)
+- `apps/e2e/tests/health.spec.ts` — a home agora leva ao login; passa a cobrir health, redirecionamento, login com senha errada e logout
+- `apps/e2e/tsconfig.json` — inclui `env.ts` e `global-setup.ts`
+- `apps/api/vitest.config.ts` — `fileParallelism: false` (as suítes compartilham o banco)
+- `apps/api/package.json` — script `db:prepare`
+- `.env.example`, `turbo.json` — `E2E_DATABASE_URL`
 - `README.md` — seção "Primeiro admin" (comando `admin:create`)
 
 ### Diferenças em relação ao refinement original (bloco Backend)
@@ -539,6 +548,26 @@ O corpo deste documento já foi atualizado para refletir o que foi implementado.
 - Salvar um local que deixa reservas fora do expediente mostra um aviso e abre o relatório RN-10, de onde o admin pode cancelar cada uma.
 - O link de convite é exibido uma única vez, no diálogo após gerar ou reenviar, com botão de copiar.
 
+### Diferenças em relação ao refinement original (bloco Testes)
+
+| Item                   | Original                         | Implementado                                                                                                 | Motivo                                                                                                                                          |
+| ---------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Relógio de teste       | `fixedClock(iso)`                | `fixedClock(iso)` com `set()` e `advance()`                                                                  | Expiração e renovação de sessão, convite expirado e reserva que começa durante o teste precisam mover o relógio.                                |
+| Helpers da API         | truncate, factories, `loginAs()` | + `createTestApp()` com `get/post/put/patch/del`, `useTestDatabase()`, `insertReservation()` e `slot()`      | `insertReservation()` grava sem passar pelas regras, para montar reservas passadas, em andamento ou fora do expediente.                         |
+| Paralelismo da API     | não especificado                 | arquivos em série (`fileParallelism: false`)                                                                 | Todas as suítes usam o mesmo banco e limpam as tabelas antes de cada teste.                                                                     |
+| Sessão                 | `session.test.ts` unitário       | coberta em `auth.test.ts` (hash do token, expiração, renovação, logout); `password.test.ts` unitário         | A sessão depende do banco e do cookie; o teste pela rota cobre o comportamento real.                                                            |
+| Regras de slots no Web | dentro do teste do form          | `lib/slots.test.ts` (puro) + `reservation-form.test.tsx` (calendário, selects, 409 inline)                   | A lógica de AC-25 é pura e fica mais clara testada direto; o teste de componente confere que a UI a usa.                                        |
+| Banco do E2E           | `DATABASE_URL` no `webServer`    | banco `reseerve_e2e` criado e migrado por `db:prepare` no comando do `webServer`                             | No Playwright o `webServer` sobe **antes** do `globalSetup`; sem o banco pronto, o `/health` responderia 503 e o servidor nunca ficaria pronto. |
+| Admin do E2E           | `globalSetup` cria o admin       | `globalSetup` chama o CLI `admin:create` com e-mail único e senha aleatória                                  | Exercita o mesmo caminho do README e não exige limpar o banco entre execuções.                                                                  |
+| Cenário do E2E         | segundo usuário vê o conflito    | Caio abre o diálogo antes de Bia confirmar; ao confirmar, vê o 409 inline com o intervalo e depois "Ocupado" | Cobre a corrida real que a UI precisa tratar (AC-16 + AC-25), não só a disponibilidade.                                                         |
+| Local do E2E           | —                                | aberto todos os dias, reserva para amanhã às 10:00                                                           | O teste não depende do dia da semana nem da hora em que roda.                                                                                   |
+| `health.spec.ts`       | mantido                          | reescrito                                                                                                    | A home deixou de mostrar o `HealthCard` e redireciona para o login.                                                                             |
+
+**Cobertura que ficou de fora:**
+
+- EC-02 na UI (formulário aberto enquanto o horário passa): a API rejeita e a mensagem aparece, mas não há teste do `useNow` atualizando as opções.
+- Fluxos admin de locais, recursos e convites (reenviar, revogar) só têm teste de integração na API; no E2E, apenas o convite.
+
 ### Breakdown em tasks
 
 #### Backend
@@ -576,13 +605,13 @@ O corpo deste documento já foi atualizado para refletir o que foi implementado.
 
 #### Testes
 
-- [ ] **T-27**: Infra de teste da API: `truncate` entre testes, factories, `loginAs(role)` retornando o cookie, `fixedClock(iso)` — Arquivo: `apps/api/tests/helpers.ts` — Depende de: T-10
-- [ ] **T-28**: Unit das regras puras (intervalo, passado, horário comercial em `America/Sao_Paulo` e `America/New_York` no dia de DST, slots) — Arquivos: `packages/shared/src/rules/*.test.ts` — Depende de: T-07
-- [ ] **T-29**: Integração de auth, convites e último admin (AC-01 a AC-05, AC-26, EC-10 a EC-14) — Arquivos: `apps/api/tests/auth.test.ts`, `invitations.test.ts`, `last-admin.test.ts` — Depende de: T-12, T-27, T-34
-- [ ] **T-30**: Integração de locais e recursos (AC-06 a AC-08, AC-07a, AC-24, EC-05, EC-09, EC-16) — Arquivos: `apps/api/tests/locations.test.ts`, `resources.test.ts` — Depende de: T-14, T-27
-- [ ] **T-31**: Integração de reservas (AC-09 a AC-23, EC-01, EC-03, EC-06 a EC-08, EC-15), incluindo concorrência — Arquivo: `apps/api/tests/reservations.test.ts` — Depende de: T-16, T-27
-- [ ] **T-32**: Testes de componente do Web (AC-25: slots desabilitados, erro 409 inline; cancelar em Minhas reservas; `ApiError.code`) — Arquivos: `apps/web/src/components/reservation-form.test.tsx`, `pages/my-reservations-page.test.tsx`, `lib/api.test.ts` — Depende de: T-25
-- [ ] **T-33**: E2E: `globalSetup` cria o admin; fluxo convidar → aceitar → reservar → segundo usuário vê o conflito. Dados isolados por e-mails únicos por execução e banco dedicado via `DATABASE_URL` no `webServer` — Arquivos: `apps/e2e/global-setup.ts`, `apps/e2e/tests/reservation-flow.spec.ts`, `apps/e2e/playwright.config.ts` — Depende de: T-26
+- [x] **T-27**: Infra de teste da API: `truncate` entre testes, factories, `loginAs(role)` retornando o cookie, `fixedClock(iso)` — Arquivo: `apps/api/tests/helpers.ts` — Depende de: T-10
+- [x] **T-28**: Unit das regras puras (intervalo, passado, horário comercial em `America/Sao_Paulo` e `America/New_York` no dia de DST, slots) — Arquivos: `packages/shared/src/rules/*.test.ts` — Depende de: T-07
+- [x] **T-29**: Integração de auth, convites e último admin (AC-01 a AC-05, AC-26, EC-10 a EC-14) — Arquivos: `apps/api/tests/auth.test.ts`, `invitations.test.ts`, `last-admin.test.ts` — Depende de: T-12, T-27, T-34
+- [x] **T-30**: Integração de locais e recursos (AC-06 a AC-08, AC-07a, AC-24, EC-05, EC-09, EC-16) — Arquivos: `apps/api/tests/locations.test.ts`, `resources.test.ts` — Depende de: T-14, T-27
+- [x] **T-31**: Integração de reservas (AC-09 a AC-23, EC-01, EC-03, EC-06 a EC-08, EC-15), incluindo concorrência — Arquivo: `apps/api/tests/reservations.test.ts` — Depende de: T-16, T-27
+- [x] **T-32**: Testes de componente do Web (AC-25: slots desabilitados, erro 409 inline; cancelar em Minhas reservas; `ApiError.code`) — Arquivos: `apps/web/src/components/reservation-form.test.tsx`, `pages/my-reservations-page.test.tsx`, `lib/api.test.ts` — Depende de: T-25
+- [x] **T-33**: E2E: `globalSetup` cria o admin; fluxo convidar → aceitar → reservar → segundo usuário vê o conflito. Dados isolados por e-mails únicos por execução e banco dedicado via `DATABASE_URL` no `webServer` — Arquivos: `apps/e2e/global-setup.ts`, `apps/e2e/tests/reservation-flow.spec.ts`, `apps/e2e/playwright.config.ts` — Depende de: T-26
 
 ### Estratégia de testes
 

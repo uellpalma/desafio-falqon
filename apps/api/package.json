@@ -13,7 +13,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "admin:create": "tsx --env-file-if-exists=../../.env src/scripts/create-admin.ts"
+    "admin:create": "tsx --env-file-if-exists=../../.env src/scripts/create-admin.ts",
+    "db:prepare": "tsx --env-file-if-exists=../../.env src/scripts/prepare-db.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
