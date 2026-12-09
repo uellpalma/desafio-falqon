@@ -343,7 +343,7 @@ Then exatamente uma é aceita e sobra um admin
 
 - **DEP-01**: Extensão `btree_gist` no Postgres 17 — **Status:** existe ✅ (contrib da imagem `postgres:17-alpine`; trusted extension) — **Responsável:** migration custom (T-05)
 - **DEP-02**: Decisão sobre a autenticação (PRD Q1) — **Status:** decidida ✅ — implementação própria, sem bibliotecas de auth de terceiros (D-01)
-- **DEP-03**: Novas dependências: `date-fns` + `@date-fns/tz` (shared), `react-router` (web) e componentes shadcn `calendar`, `popover`, `select`, `dialog`, `table`, `tabs`, `sonner`, `badge` (já existe) — **Status:** a criar ⚠️ — **Responsável:** T-06 / T-18
+- **DEP-03**: Novas dependências: `date-fns` + `@date-fns/tz` (shared), `react-router` (web) e componentes shadcn `calendar`, `popover`, `select`, `dialog`, `table`, `tabs`, `sonner`, `badge` (já existe) — **Status:** criadas ✅ — **Responsável:** T-06 / T-18
 - **DEP-04**: Isolamento de dados no E2E. Hoje o Playwright sobe a API apontando para o banco de dev — **Status:** a criar ⚠️ — **Responsável:** T-32
 - **DEP-05**: Sincronização com o Linear (Project / Issues) — **Status:** bloqueada ❌ (sem integração com o Linear neste ambiente; `.claude/skills/_shared/linear-sync.md` não existe). Não bloqueia a implementação: o refinement fica local.
 
@@ -451,15 +451,23 @@ Then exatamente uma é aceita e sobra um admin
 
 **Web (`apps/web/src/`)**
 
-- `router.tsx` — rotas, `RequireAuth`, `RequireRole`
-- `components/app-layout.tsx` — navegação (Reservar, Minhas reservas, Admin)
-- `components/reservation-form.tsx` — data, horário de início e fim no fuso do local
+- `router.tsx` — rotas em português (`/reservar`, `/minhas-reservas`, `/admin/{reservas,recursos,locais,convites}`), `/login`, `/invite/:token` e 404
+- `components/route-guards.tsx` — `RequireAuth`, `RequireRole` (prop `requiredRole`), `RedirectIfAuthenticated`
+- `components/app-layout.tsx` — navegação (Reservar, Minhas reservas, menu Admin) e menu do usuário com logout
+- `components/page-header.tsx` — título, descrição e ações da página
+- `components/reservation-time-fields.tsx` — data (calendário com dias fora do expediente desabilitados), início e fim no fuso do local
+- `components/reservation-form.tsx` — recurso + horário + título; usado no diálogo de edição
+- `components/reservation-dialogs.tsx` — `EditReservationDialog` e `CancelReservationDialog` (AlertDialog)
+- `components/reservations-table.tsx` — tabela compartilhada por Minhas reservas, admin e relatório RN-10
 - `components/resource-availability-list.tsx`
-- `lib/error-messages.ts` — código → mensagem pt-BR
+- `components/simple-select.tsx` — wrapper do `Select` do Base UI com `items`
+- `lib/error-messages.ts` — código → mensagem pt-BR; no 409 acrescenta o intervalo ocupado
 - `lib/datetime.ts` — formatação no fuso do local
-- `hooks/use-auth.ts`, `use-invitations.ts`, `use-locations.ts`, `use-resources.ts`, `use-reservations.ts`
-- `pages/login-page.tsx`, `accept-invite-page.tsx`, `book-page.tsx`, `my-reservations-page.tsx`
+- `lib/slots.ts` — opções de início e fim a partir de `listDaySlots`, sem horários passados
+- `hooks/use-auth.ts`, `use-invitations.ts`, `use-locations.ts`, `use-resources.ts`, `use-reservations.ts`, `use-now.ts`
+- `pages/login-page.tsx`, `accept-invite-page.tsx`, `book-page.tsx`, `my-reservations-page.tsx`, `not-found-page.tsx`
 - `pages/admin/invitations-page.tsx`, `locations-page.tsx`, `resources-page.tsx`, `reservations-page.tsx`
+- `components/ui/*` — shadcn: `calendar`, `popover`, `select`, `dialog`, `alert-dialog`, `table`, `tabs`, `sonner`, `dropdown-menu`, `textarea`, `alert`, `empty`, `spinner`, `toggle`, `toggle-group`
 - `components/reservation-form.test.tsx`, `pages/my-reservations-page.test.tsx`, `lib/api.test.ts`
 
 **E2E**
@@ -476,9 +484,10 @@ Then exatamente uma é aceita e sobra um admin
 - `apps/api/src/index.ts` — liga `secureCookies` quando `NODE_ENV === "production"` (o relógio usa o default `systemClock`)
 - `apps/api/package.json` — script `admin:create`
 - `apps/api/tests/health.test.ts` — expectativa do 404 no novo formato
-- `apps/web/src/main.tsx` / `App.tsx` — `RouterProvider`; o `HealthCard` sai da home
-- `apps/web/src/lib/api.ts` — `ApiError.code` a partir de `errorResponseSchema`; `credentials: "same-origin"`
-- `apps/web/package.json` — `react-router`
+- `apps/web/src/App.tsx` — `RouterProvider` + `Toaster`; o `HealthCard` sai da home (o componente e o teste dele continuam)
+- `apps/web/src/lib/api.ts` — `ApiError` com `code` e `details` a partir de `errorResponseSchema`, `apiSend` para respostas sem corpo, `isApiError()`; sempre envia JSON; `credentials: "same-origin"`
+- `apps/web/src/lib/query-client.ts` — 401 `UNAUTHENTICATED` em qualquer query/mutation zera o usuário em cache (volta ao login); sem retry em 4xx
+- `apps/web/package.json` — `react-router`, `react-day-picker`, `sonner`, `next-themes`, `date-fns`
 - `apps/e2e/playwright.config.ts` — `globalSetup` e banco do E2E
 - `README.md` — seção "Primeiro admin" (comando `admin:create`)
 
@@ -508,6 +517,28 @@ O corpo deste documento já foi atualizado para refletir o que foi implementado.
 - Criar um convite para um e-mail com convite aberto revoga o anterior e emite um novo, como no reenvio (EC-10).
 - `GET /invitations` lista os convites abertos com `status` `pending` ou `expired`.
 
+### Diferenças em relação ao refinement original (bloco Frontend)
+
+| Item                 | Original                                                             | Implementado                                                                                                            | Motivo                                                                                                              |
+| -------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Rotas                | não especificadas                                                    | em português: `/reservar`, `/minhas-reservas`, `/admin/reservas`, `/admin/recursos`, `/admin/locais`, `/admin/convites` | A interface é toda em pt-BR. `/invite/:token` ficou em inglês por ser o link enviado e montado pelo front.          |
+| Guardas              | em `router.tsx`                                                      | `components/route-guards.tsx`, prop `requiredRole`                                                                      | `role` como prop dispara a regra de a11y do Biome (`useValidAriaRole`).                                             |
+| `ReservationForm`    | um formulário para criar e editar                                    | criar: filtros da página (data/início/fim) + diálogo de confirmação por recurso; editar: `ReservationForm`              | Na tela Reservar o horário vem antes do recurso (a lista mostra a disponibilidade); na edição o recurso pode mudar. |
+| Campos de horário    | dentro do form                                                       | `ReservationTimeFields` + `lib/slots.ts`, compartilhados pelos dois fluxos                                              | Mesma regra de slots (expediente, passo de 15 min, sem horários passados) nos dois lugares.                         |
+| Tabela de reservas   | uma por página                                                       | `ReservationsTable` única (Minhas reservas, admin, relatório RN-10)                                                     | Mesmo layout e mesmas ações; `canModify` esconde editar/cancelar quando a reserva começou ou foi cancelada.         |
+| Sessão expirada      | não especificado                                                     | 401 global no `QueryCache`/`MutationCache` limpa `me` e as guardas levam ao `/login`                                    | Evita tratar 401 em cada tela.                                                                                      |
+| Componentes shadcn   | `calendar`, `popover`, `select`, `dialog`, `table`, `tabs`, `sonner` | + `alert-dialog`, `dropdown-menu`, `textarea`, `alert`, `empty`, `spinner`, `toggle`, `toggle-group`                    | Confirmação de cancelar/revogar, menu do usuário e Admin, estados vazios e seleção de dias úteis.                   |
+| Base dos componentes | Radix (assumido)                                                     | Base UI (estilo `base-nova` do projeto)                                                                                 | É o que o `components.json` já usava: `render` em vez de `asChild` e `Select` com `items`.                          |
+
+**Comportamentos definidos durante a implementação:**
+
+- O calendário desabilita dias passados e dias fora de `businessDays` do local; a lista de início já remove os horários que passaram (no fuso do local), e a de fim começa 15 min após o início e vai até o fechamento.
+- Todos os horários aparecem no fuso do local com o offset (ex.: "America/Sao_Paulo (GMT-3)"), independentemente do fuso do navegador.
+- No 409, o alerta inline mostra o intervalo ocupado retornado em `details` ("ocupado das 15:30 às 16:30"), tanto ao reservar quanto ao editar.
+- Desativar um recurso mostra no toast quantas reservas futuras continuam válidas; em Minhas reservas, essas reservas exibem "recurso desativado".
+- Salvar um local que deixa reservas fora do expediente mostra um aviso e abre o relatório RN-10, de onde o admin pode cancelar cada uma.
+- O link de convite é exibido uma única vez, no diálogo após gerar ou reenviar, com botão de copiar.
+
 ### Breakdown em tasks
 
 #### Backend
@@ -532,16 +563,16 @@ O corpo deste documento já foi atualizado para refletir o que foi implementado.
 
 #### Frontend
 
-- [ ] **T-17**: `apiFetch` com `ApiError.code` e mapa de mensagens pt-BR — Arquivos: `apps/web/src/lib/api.ts`, `lib/error-messages.ts` — Depende de: T-01
-- [ ] **T-18**: Adicionar `react-router` e os componentes shadcn (`calendar`, `popover`, `select`, `dialog`, `table`, `tabs`, `sonner`) — Arquivos: `apps/web/package.json`, `apps/web/src/components/ui/*` — Depende de: —
-- [ ] **T-19**: Roteamento, layout, `useMe`/login/logout e guardas `RequireAuth`/`RequireRole` — Arquivos: `apps/web/src/router.tsx`, `main.tsx`, `App.tsx`, `components/app-layout.tsx`, `hooks/use-auth.ts`, `pages/login-page.tsx` — Depende de: T-10, T-17, T-18
-- [ ] **T-20**: Tela de aceite de convite (`/invite/:token`) — Arquivo: `apps/web/src/pages/accept-invite-page.tsx`, `hooks/use-invitations.ts` — Depende de: T-12, T-19
-- [ ] **T-21**: Admin: convites (form, tabela de pendentes, copiar link, reenviar, revogar) — Arquivo: `apps/web/src/pages/admin/invitations-page.tsx` — Depende de: T-20
-- [ ] **T-22**: Admin: locais com o form de horário comercial e aviso RN-10 (contagem + lista) — Arquivos: `apps/web/src/pages/admin/locations-page.tsx`, `hooks/use-locations.ts` — Depende de: T-13, T-19
-- [ ] **T-23**: Admin: recursos (criar, editar, ativar/desativar, filtro por tipo e local) — Arquivos: `apps/web/src/pages/admin/resources-page.tsx`, `hooks/use-resources.ts` — Depende de: T-14, T-22
-- [ ] **T-24**: Reservar: filtros tipo/local/data, lista com disponibilidade e `ReservationForm` (slots de `listDaySlots`, fuso do local, erros 409/422 inline) — Arquivos: `apps/web/src/pages/book-page.tsx`, `components/reservation-form.tsx`, `components/resource-availability-list.tsx`, `hooks/use-reservations.ts`, `lib/datetime.ts` — Depende de: T-16, T-23
-- [ ] **T-25**: Minhas reservas: abas Próximas/Passadas, editar (dialog com `ReservationForm`), cancelar com confirmação no UI (sem `window.confirm`) — Arquivo: `apps/web/src/pages/my-reservations-page.tsx` — Depende de: T-24
-- [ ] **T-26**: Admin: todas as reservas com filtros e ação de cancelar — Arquivo: `apps/web/src/pages/admin/reservations-page.tsx` — Depende de: T-25
+- [x] **T-17**: `apiFetch` com `ApiError.code` e mapa de mensagens pt-BR — Arquivos: `apps/web/src/lib/api.ts`, `lib/error-messages.ts` — Depende de: T-01
+- [x] **T-18**: Adicionar `react-router` e os componentes shadcn (`calendar`, `popover`, `select`, `dialog`, `table`, `tabs`, `sonner`) — Arquivos: `apps/web/package.json`, `apps/web/src/components/ui/*` — Depende de: —
+- [x] **T-19**: Roteamento, layout, `useMe`/login/logout e guardas `RequireAuth`/`RequireRole` — Arquivos: `apps/web/src/router.tsx`, `main.tsx`, `App.tsx`, `components/app-layout.tsx`, `hooks/use-auth.ts`, `pages/login-page.tsx` — Depende de: T-10, T-17, T-18
+- [x] **T-20**: Tela de aceite de convite (`/invite/:token`) — Arquivo: `apps/web/src/pages/accept-invite-page.tsx`, `hooks/use-invitations.ts` — Depende de: T-12, T-19
+- [x] **T-21**: Admin: convites (form, tabela de pendentes, copiar link, reenviar, revogar) — Arquivo: `apps/web/src/pages/admin/invitations-page.tsx` — Depende de: T-20
+- [x] **T-22**: Admin: locais com o form de horário comercial e aviso RN-10 (contagem + lista) — Arquivos: `apps/web/src/pages/admin/locations-page.tsx`, `hooks/use-locations.ts` — Depende de: T-13, T-19
+- [x] **T-23**: Admin: recursos (criar, editar, ativar/desativar, filtro por tipo e local) — Arquivos: `apps/web/src/pages/admin/resources-page.tsx`, `hooks/use-resources.ts` — Depende de: T-14, T-22
+- [x] **T-24**: Reservar: filtros tipo/local/data, lista com disponibilidade e `ReservationForm` (slots de `listDaySlots`, fuso do local, erros 409/422 inline) — Arquivos: `apps/web/src/pages/book-page.tsx`, `components/reservation-form.tsx`, `components/resource-availability-list.tsx`, `hooks/use-reservations.ts`, `lib/datetime.ts` — Depende de: T-16, T-23
+- [x] **T-25**: Minhas reservas: abas Próximas/Passadas, editar (dialog com `ReservationForm`), cancelar com confirmação no UI (sem `window.confirm`) — Arquivo: `apps/web/src/pages/my-reservations-page.tsx` — Depende de: T-24
+- [x] **T-26**: Admin: todas as reservas com filtros e ação de cancelar — Arquivo: `apps/web/src/pages/admin/reservations-page.tsx` — Depende de: T-25
 
 #### Testes
 
