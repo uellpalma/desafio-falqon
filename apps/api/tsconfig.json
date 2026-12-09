@@ -1,0 +1,4 @@
+{
+  "extends": "@reseerve/tsconfig/node.json",
+  "include": ["src", "tests", "*.config.ts"]
+}

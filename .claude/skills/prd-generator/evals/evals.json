@@ -1,0 +1,23 @@
+{
+  "skill_name": "prd-generator",
+  "evals": [
+    {
+      "id": 1,
+      "name": "promoter-tier-system",
+      "prompt": "quero adicionar um sistema de níveis (bronze/prata/ouro) para promoters baseado no volume de vendas dos últimos 90 dias. promoters em níveis mais altos teriam comissões maiores. preciso planejar isso antes de codar.",
+      "expected_output": "PRD criado em tasks/prds/promoter-tier-system.md com seções de Problema/Objetivos, Personas (promoter + admin), Requisitos funcionais (cálculo de tier, recálculo periódico, multiplicador de comissão), Considerações técnicas (nova tabela ou coluna em promoters, job em fila para recálculo, impacto no fluxo de commission, organization_id scoping, valores em centavos), Riscos (mudança retroativa de tier, comissões já pagas)."
+    },
+    {
+      "id": 2,
+      "name": "commission-report-export",
+      "prompt": "preciso documentar uma feature de exportação de relatórios de comissões em PDF e CSV para admins, com filtros por período, por campanha e por promoter. especifica isso pra mim",
+      "expected_output": "PRD em tasks/prds/commission-report-export.md identificando: guard web (admin), DataTable + useTableQuery para listagem, job em fila para gerar arquivos grandes, Resend para envio por email se assíncrono, valores em centavos com conversão no boundary, organization_id scoping, considerações sobre tamanho de export (paginação/streaming)."
+    },
+    {
+      "id": 3,
+      "name": "portal-direct-messages",
+      "prompt": "tô pensando em adicionar mensagens diretas entre admin e promoter dentro do portal white-label. ainda não sei direito o escopo mas queria começar a desenhar",
+      "expected_output": "PRD em tasks/prds/portal-direct-messages.md (ou similar) com várias questões em aberto reconhecidas (notificações em tempo real?, anexos?, threading?), identificando guard misto (web + promoter), uso de IdentifyPortalCampaign middleware, PortalLayout, nova tabela messages com organization_id, possível job/event para notificações, integração com Resend para fallback por email."
+    }
+  ]
+}

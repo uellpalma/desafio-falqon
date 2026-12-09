@@ -1,0 +1,17 @@
+{
+  "name": "@reseerve/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@reseerve/tsconfig": "workspace:*",
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2"
+  }
+}

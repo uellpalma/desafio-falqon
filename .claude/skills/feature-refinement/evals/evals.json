@@ -1,0 +1,23 @@
+{
+  "skill_name": "feature-refinement",
+  "evals": [
+    {
+      "id": 1,
+      "name": "refine-from-existing-prd",
+      "prompt": "refina o PRD do promoter-tier-system pra mim, quero quebrar em tasks",
+      "expected_output": "Lê tasks/prds/promoter-tier-system.md, cria tasks/refinements/promoter-tier-system.md com: critérios de aceitação Gherkin para cálculo de tier, recálculo periódico e aplicação do multiplicador; edge cases (promoter sem vendas, mudança retroativa de tier, comissões já pagas); decisões de arquitetura (job em fila para recálculo, onde armazenar tier histórico); impacto em arquivos (migration, model Promoter, CalculateTierAction, etc); breakdown ordenado (backend → frontend → testes); estratégia de testes Pest com unit tests para o cálculo."
+    },
+    {
+      "id": 2,
+      "name": "refine-from-free-description",
+      "prompt": "preciso refinar essa feature: dashboard de comissões pendentes para admins mostrando total a pagar por período, com drill-down por promoter. quero detalhar e quebrar em tasks pra começar a codar.",
+      "expected_output": "Cria tasks/refinements/admin-pending-commissions-dashboard.md (sem PRD prévio) com: critérios de aceitação Gherkin (visualizar total, filtrar período, drill-down); edge cases (período sem comissões, promoter excluído, comissões revertidas); decisões (paginação no drill-down, cache do agregado se grande); impacto em arquivos (page Inertia, controller, action de agregação, possível job se cálculo pesado); tasks atômicas no nível de arquivo; testes feature cobrindo cada AC. Valores em centavos mencionados explicitamente."
+    },
+    {
+      "id": 3,
+      "name": "should-suggest-prd-first",
+      "prompt": "refina uma feature de gamificação pros promoters",
+      "expected_output": "Reconhece que a descrição é vaga demais (sem problema/personas/objetivos claros) e sugere rodar prd-generator antes de refinar, em vez de produzir refinamento em cima de base instável. Não cria arquivo de refinamento neste caso."
+    }
+  ]
+}
