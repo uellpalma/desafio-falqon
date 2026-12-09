@@ -1,4 +1,4 @@
 {
   "extends": "@reseerve/tsconfig/node.json",
-  "include": ["tests", "*.config.ts"]
+  "include": ["tests", "*.config.ts", "env.ts", "global-setup.ts"]
 }

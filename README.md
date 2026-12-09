@@ -84,12 +84,23 @@ Para rodar em um pacote só: `pnpm --filter @reseerve/api test`.
 Os testes da API usam o banco `reseerve_test` (`DATABASE_URL_TEST`); as migrations são aplicadas
 automaticamente antes da suíte (`apps/api/tests/global-setup.ts`).
 
+O E2E usa um banco próprio, `reseerve_e2e` (`E2E_DATABASE_URL`). Ele é criado e migrado pelo
+`pnpm --filter @reseerve/api db:prepare` antes de a API subir, então não precisa de passo manual.
+
 ## Testes
 
-- **API**: `app.request()` do Hono contra o banco de teste, sem subir servidor. `createApp()` recebe
-  as dependências (ex.: `db`), o que facilita testar cenários de falha.
-- **Web**: Testing Library + jsdom; use `renderWithQuery()` de `src/test/render.tsx`.
-- **E2E**: `apps/e2e/tests`. Na primeira vez, instale o browser: `pnpm --filter @reseerve/e2e exec playwright install chromium`.
+- **API**: `app.request()` do Hono contra o banco de teste, sem subir servidor. Use os helpers de
+  `apps/api/tests/helpers.ts`: `createTestApp(fixedClock(...))` para controlar o "agora",
+  `loginAs(api, role)` para obter o cookie de sessão, as factories (`createLocation`,
+  `createResource`, `insertReservation`) e `useTestDatabase()`, que limpa as tabelas antes de cada
+  teste. Os arquivos rodam em série porque compartilham o banco.
+- **Shared**: testes unitários das regras puras em `packages/shared/src/rules/*.test.ts`, incluindo
+  fusos e o dia de início do horário de verão em `America/New_York`.
+- **Web**: Testing Library + jsdom; use `renderWithQuery()` de `src/test/render.tsx` e
+  `vi.useFakeTimers({ toFake: ["Date"] })` para fixar o "agora" das telas de reserva.
+- **E2E**: `apps/e2e/tests`. Cada execução cria um admin novo (`global-setup.ts`) e cada teste usa
+  nomes e e-mails únicos, então não é preciso limpar o banco. Na primeira vez, instale o browser:
+  `pnpm --filter @reseerve/e2e exec playwright install chromium`.
 
 ## shadcn/ui
 
