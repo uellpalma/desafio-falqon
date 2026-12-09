@@ -44,6 +44,17 @@ pnpm dev            # API em :3333 e Web em :5173
 
 Abra http://localhost:5173. O card "Status da API" consulta `GET /health`, que verifica a conexão com o banco.
 
+### Primeiro admin
+
+Não existe auto-cadastro: os usuários entram por convite de um admin. Crie o primeiro admin pela CLI:
+
+```bash
+pnpm --filter @reseerve/api admin:create --email admin@empresa.com --name "Admin"
+```
+
+A senha (mínimo de 8 caracteres) é pedida no terminal ou lida de `ADMIN_PASSWORD`. O banco impede
+remover ou rebaixar o último admin.
+
 > Se uma porta já estiver em uso na sua máquina, ajuste `POSTGRES_PORT`, `PORT` ou `WEB_PORT`
 > no `.env` (lembre de alinhar `DATABASE_URL` e `CORS_ORIGIN`).
 
