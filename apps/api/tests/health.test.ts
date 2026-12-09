@@ -38,6 +38,8 @@ describe("rotas desconhecidas", () => {
   it("retorna 404 em JSON", async () => {
     const res = await app.request("/nao-existe");
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: "Not Found" });
+    expect(await res.json()).toEqual({
+      error: { code: "NOT_FOUND", message: "Não encontrado." },
+    });
   });
 });

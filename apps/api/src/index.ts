@@ -3,7 +3,11 @@ import { createApp } from "./app";
 import { db, sql } from "./db/client";
 import { env } from "./env";
 
-const app = createApp({ db, corsOrigin: env.CORS_ORIGIN });
+const app = createApp({
+  db,
+  corsOrigin: env.CORS_ORIGIN,
+  secureCookies: env.NODE_ENV === "production",
+});
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`🚀 API rodando em http://localhost:${info.port}`);
