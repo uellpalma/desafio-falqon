@@ -329,7 +329,7 @@ Then exatamente uma é aceita e sobra um admin
 - **EC-05**: o admin altera o **fuso** de um local com reservas futuras — **Comportamento esperado:** mesmo tratamento de RN-10: as reservas continuam válidas e entram na contagem `reservationsOutsideHours`.
 - **EC-06**: editar uma reserva trocando para um recurso de outro local — **Comportamento esperado:** vale o horário comercial do **novo** local.
 - **EC-07**: editar uma reserva cancelada — **Comportamento esperado:** 422 `RESERVATION_LOCKED`.
-- **EC-08**: `resourceId` inexistente, ou reserva de outro usuário buscada por id por um member — **Comportamento esperado:** 404 `RESOURCE_NOT_FOUND` / 404 `RESERVATION_NOT_FOUND`. A reserva de outro usuário retorna 403 apenas nas ações de editar e cancelar.
+- **EC-08**: `resourceId` inexistente, ou id de reserva inexistente ao editar/cancelar — **Comportamento esperado:** 404 `RESOURCE_NOT_FOUND` / 404 `RESERVATION_NOT_FOUND`. A reserva de outro usuário retorna 403 nas ações de editar e cancelar. Não existe rota de consulta de reserva por id (as listagens já filtram pelo dono).
 - **EC-09**: desativar um recurso com reservas futuras — **Comportamento esperado:** as reservas existentes continuam válidas, como em RN-10, e a resposta informa `futureReservationsCount` (AC-07a). Reativar o recurso não altera nada nas reservas.
 - **EC-10**: reenvio de convite — **Comportamento esperado:** gera um novo token e invalida o anterior (`revoked_at`), sem criar uma segunda linha pendente para o mesmo e-mail.
 - **EC-11**: duas pessoas aceitam convites diferentes para o mesmo e-mail ao mesmo tempo — **Comportamento esperado:** o `unique` de `users.email` garante uma única conta; a segunda recebe 409 `EMAIL_ALREADY_REGISTERED`.
@@ -373,7 +373,7 @@ Then exatamente uma é aceita e sobra um admin
 
 #### D-04: Regras de domínio puras em `@reseerve/shared`
 
-- **Decisão:** `isValidReservationInterval()`, `isInPast()`, `hasStarted()`, `intervalsOverlap()`, `isWithinBusinessHours()` e `listDaySlots()`, mais os helpers de fuso `toLocalDateString()`, `toLocalTimeString()`, `localDateTimeToInstant()` e `isBusinessDay()`, como funções puras em `packages/shared`, com `@date-fns/tz` (`TZDate`) para a conversão de fuso. A API usa essas funções como autoridade; o Web usa as mesmas para desabilitar datas e horários e no `superRefine` do formulário.
+- **Decisão:** `isValidReservationInterval()`, `isInPast()`, `hasStarted()`, `intervalsOverlap()`, `isWithinBusinessHours()` e `listDaySlots()`, mais os helpers de fuso `toLocalDateString()`, `toLocalTimeString()`, `localDateTimeToInstant()` e `isBusinessDay()`, como funções puras em `packages/shared`, com `@date-fns/tz` (`TZDate`) para a conversão de fuso. A API usa essas funções como autoridade; o Web usa as mesmas (via `apps/web/src/lib/slots.ts`) para oferecer só datas e horários válidos no calendário e nos selects, então o formulário de reserva não tem validação própria: uma combinação inválida não pode ser montada, e o que mudar entre a escolha e o envio (EC-02) é recusado pela API e exibido pelo código do erro.
 - **Alternativas consideradas:** `Temporal` (não está estável no Node 22 sem flag); `Intl.DateTimeFormat` manual (frágil em DST); regras duplicadas no front.
 - **Tradeoff:** uma dependência pequena a mais, mas a regra de horário comercial vira uma única implementação testada nos dois lados.
 
@@ -470,7 +470,7 @@ Then exatamente uma é aceita e sobra um admin
 - `pages/login-page.tsx`, `accept-invite-page.tsx`, `book-page.tsx`, `my-reservations-page.tsx`, `not-found-page.tsx`
 - `pages/admin/invitations-page.tsx`, `locations-page.tsx`, `resources-page.tsx`, `reservations-page.tsx`
 - `components/ui/*` — shadcn: `calendar`, `popover`, `select`, `dialog`, `alert-dialog`, `table`, `tabs`, `sonner`, `dropdown-menu`, `textarea`, `alert`, `empty`, `spinner`, `toggle`, `toggle-group`
-- `components/reservation-form.test.tsx`, `pages/my-reservations-page.test.tsx`, `lib/api.test.ts`, `lib/slots.test.ts`
+- `components/reservation-form.test.tsx`, `pages/my-reservations-page.test.tsx`, `lib/api.test.ts`, `lib/slots.test.ts`, `lib/query-client.test.tsx`
 
 **E2E**
 
@@ -565,8 +565,14 @@ O corpo deste documento já foi atualizado para refletir o que foi implementado.
 
 **Cobertura que ficou de fora:**
 
-- EC-02 na UI (formulário aberto enquanto o horário passa): a API rejeita e a mensagem aparece, mas não há teste do `useNow` atualizando as opções.
 - Fluxos admin de locais, recursos e convites (reenviar, revogar) só têm teste de integração na API; no E2E, apenas o convite.
+
+**Ajustes após o spec-review** (`tasks/reviews/reserva-recursos-escritorio.md`):
+
+- EC-02: `reservation-form.test.tsx` mantém o formulário aberto, dispara o tick do `useNow` um minuto depois e confere que o horário que passou some dos inícios.
+- EC-13: `lib/query-client.test.tsx` cobre o 401 global em query e mutation e o redirecionamento da guarda para o login.
+- AC-12, AC-20, AC-21 e AC-25: asserções que faltavam (nenhuma reserva criada no passado; admin também recebe `RESERVATION_LOCKED`; segundo cancelamento não altera `cancelledAt`; fuso indicado no formulário).
+- Texto de D-04 (mecanismo real no Web) e de EC-08 (não há rota de consulta de reserva por id).
 
 ### Breakdown em tasks
 

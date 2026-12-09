@@ -103,6 +103,7 @@ describe("RN-01 — passado", () => {
     const res = await api.post("/reservations", slot(ipe.id, date, start, end), ana.cookie);
 
     expectError(res, 422, "RESERVATION_IN_PAST");
+    expect(await db.select().from(reservations)).toHaveLength(0);
   });
 
   it("usa o relógio do servidor: o próximo slot do dia é aceito", async () => {
@@ -442,9 +443,9 @@ describe("editar reserva (AC-19)", () => {
 });
 
 describe("reservas bloqueadas (AC-20 / RN-05)", () => {
-  it("reserva que já começou não pode ser editada nem cancelada", async () => {
+  it("reserva que já começou não pode ser editada nem cancelada, nem pelo admin", async () => {
     const clock = fixedClock();
-    const { api, ana, ipe } = await setup(createTestApp(clock));
+    const { api, admin, ana, ipe } = await setup(createTestApp(clock));
     const r = await book(api, ana.cookie, slot(ipe.id, "2027-03-10", "15:00", "16:00"));
 
     clock.set("2027-03-10T15:00:00-03:00");
@@ -456,6 +457,16 @@ describe("reservas bloqueadas (AC-20 / RN-05)", () => {
     );
     expectError(
       await api.post(`/reservations/${r.id}/cancel`, undefined, ana.cookie),
+      422,
+      "RESERVATION_LOCKED",
+    );
+    expectError(
+      await api.patch(`/reservations/${r.id}`, { title: "x" }, admin.cookie),
+      422,
+      "RESERVATION_LOCKED",
+    );
+    expectError(
+      await api.post(`/reservations/${r.id}/cancel`, undefined, admin.cookie),
       422,
       "RESERVATION_LOCKED",
     );
@@ -487,8 +498,9 @@ describe("reservas bloqueadas (AC-20 / RN-05)", () => {
 });
 
 describe("cancelar (AC-21)", () => {
-  it("cancela e é idempotente", async () => {
-    const { api, ana, ipe } = await setup();
+  it("cancela e é idempotente, sem alterar cancelledAt", async () => {
+    const clock = fixedClock();
+    const { api, ana, ipe } = await setup(createTestApp(clock));
     const r = await book(api, ana.cookie, slot(ipe.id, "2027-03-11", "10:00", "11:00"));
 
     const first = await api.post<Reservation>(
@@ -500,6 +512,7 @@ describe("cancelar (AC-21)", () => {
     expect(first.body.status).toBe("cancelled");
     expect(first.body.cancelledAt).toBe(new Date(NOW).toISOString());
 
+    clock.advance(60 * 60 * 1000);
     const second = await api.post<Reservation>(
       `/reservations/${r.id}/cancel`,
       undefined,

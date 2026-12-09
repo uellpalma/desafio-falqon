@@ -1,5 +1,5 @@
 import type { Location, Resource } from "@reseerve/shared";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
@@ -84,7 +84,7 @@ describe("<ReservationForm /> (AC-25)", () => {
     expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled();
   });
 
-  it("mostra a mensagem do código para reserva no passado", () => {
+  it("mostra a mensagem do código para reserva no passado (EC-02)", () => {
     const error = new ApiError(422, {
       error: { code: "RESERVATION_IN_PAST", message: "Não é possível reservar no passado." },
     });
@@ -149,5 +149,53 @@ describe("<ReservationForm /> (AC-25)", () => {
     expect(options.at(-1)).toBe("17:45");
     expect(options).not.toContain("14:00");
     expect(options).not.toContain("18:00");
+  });
+
+  it("indica o fuso e o expediente do local", () => {
+    renderForm();
+
+    expect(
+      screen.getByText(
+        "Horários de Escritório SP, no fuso America/Sao_Paulo (GMT-3). Expediente das 08:00 às 18:00.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("<ReservationForm /> com o formulário aberto enquanto o tempo passa (EC-02)", () => {
+  it("remove dos inícios o horário que acabou de passar", async () => {
+    // Só o intervalo de 30 s do useNow é interceptado; os demais timers (usados pelo
+    // Testing Library e pelo Base UI) continuam reais.
+    const realSetInterval = globalThis.setInterval;
+    let tick: (() => void) | undefined;
+    vi.spyOn(globalThis, "setInterval").mockImplementation(((handler: () => void, ms?: number) => {
+      if (ms === 30_000) {
+        tick = handler;
+        return 0;
+      }
+      return realSetInterval(handler, ms);
+    }) as typeof setInterval);
+    vi.setSystemTime(new Date("2027-03-10T14:14:40-03:00"));
+
+    const { user } = renderForm({ selection: { date: "2027-03-10", start: null, end: null } });
+    const firstStart = async () => {
+      await user.click(screen.getByRole("combobox", { name: "Início" }));
+      const listbox = await screen.findByRole("listbox");
+      const first = within(listbox).getAllByRole("option")[0]?.textContent;
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+      return first;
+    };
+
+    expect(await firstStart()).toBe("14:15");
+    expect(tick).toBeDefined();
+
+    // Um minuto depois (14:15:40), no próximo tick do useNow.
+    act(() => {
+      vi.setSystemTime(new Date("2027-03-10T14:15:40-03:00"));
+      tick?.();
+    });
+
+    expect(await firstStart()).toBe("14:30");
   });
 });
