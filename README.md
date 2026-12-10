@@ -15,6 +15,7 @@ A `main` contém só o boilerplate, o PRD e o refinement da feature:
 
 - PRD: [`tasks/prds/reserva-recursos-escritorio.md`](tasks/prds/reserva-recursos-escritorio.md)
 - Refinement: [`tasks/refinements/reserva-recursos-escritorio.md`](tasks/refinements/reserva-recursos-escritorio.md)
+- Prompts usados no Claude Code: [`tasks/prompts.md`](tasks/prompts.md)
 
 A implementação já está pronta na branch `develop`. Se quiser só ver a feature funcionando, pule para
 [Ver a versão implementada](#ver-a-versão-implementada-develop).
@@ -45,6 +46,32 @@ resultado antes de seguir para o próximo.
 Depois da implementação, a conformidade com a spec pode ser auditada com a skill `spec-review`
 (prompt: `Faça o spec review de reserva-recursos-escritorio contra o refinement local`). O
 relatório gerado está em `tasks/reviews/reserva-recursos-escritorio.md`, na `develop`.
+
+### Prompts usados no projeto
+
+O prompt acima é a versão condensada para reproduzir a feature. Os prompts originais, digitados
+durante a construção do projeto, estão em [`tasks/prompts.md`](tasks/prompts.md), na ordem em que
+foram enviados: do boilerplate ao PRD e ao refinement, depois a implementação em blocos, o spec
+review e os PRs. As respostas curtas vêm acompanhadas da pergunta do Claude que elas responderam.
+
+### Consumo de tokens
+
+Tokens gastos com o Claude Code (modelo Opus 5.5) para construir o projeto em 09/12/2026, do
+boilerplate até o merge das três branches da feature na `develop`. Os números saem do campo `usage`
+dos logs de sessão (`~/.claude/projects/<projeto>/*.jsonl`), incluindo a compactação de contexto
+que aconteceu durante a implementação.
+
+| Etapa                     | Chamadas |     Input |      Output | Escrita de cache | Leitura de cache |          Total |
+| ------------------------- | -------: | --------: | ----------: | ---------------: | ---------------: | -------------: |
+| Boilerplate do monorepo   |       56 |       114 |      38.575 |          101.060 |        4.415.064 |      4.554.813 |
+| PRD e refinement          |       35 |        90 |      61.642 |          117.564 |        3.229.745 |      3.409.041 |
+| Backend e frontend        |      160 |     3.036 |     170.386 |          642.947 |       32.550.204 |     33.366.573 |
+| Testes, spec review e PRs |       91 |       192 |     124.022 |          218.144 |       24.343.211 |     24.685.569 |
+| **Total**                 |  **342** | **3.432** | **394.625** |    **1.079.715** |   **64.538.224** | **66.015.996** |
+
+Cerca de 98% do total é leitura de cache: a cada chamada o modelo relê o contexto da sessão, e
+esse reaproveitamento custa bem menos que input novo. Para gerar o mesmo levantamento com custo
+estimado, rode `npx ccusage session` na máquina onde as sessões foram feitas.
 
 ### Ver a versão implementada (develop)
 
