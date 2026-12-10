@@ -9,6 +9,71 @@ Boilerplate fullstack em monorepo (pnpm + Turborepo).
 | Testes | Vitest (unit/integração), Playwright (e2e)                                                                 |
 | Infra  | Docker Compose (Postgres), Biome (lint/format)                                                             |
 
+## Feature: reserva de recursos do escritório
+
+A `main` contém só o boilerplate, o PRD e o refinement da feature:
+
+- PRD: [`tasks/prds/reserva-recursos-escritorio.md`](tasks/prds/reserva-recursos-escritorio.md)
+- Refinement: [`tasks/refinements/reserva-recursos-escritorio.md`](tasks/refinements/reserva-recursos-escritorio.md)
+
+A implementação já está pronta na branch `develop`. Se quiser só ver a feature funcionando, pule para
+[Ver a versão implementada](#ver-a-versão-implementada-develop).
+
+### Prompt para implementar o refinement
+
+Para reproduzir a implementação com o Claude Code a partir da `main`, abra uma sessão na raiz do
+repositório e use o prompt abaixo. Ele aciona a skill `spec-implementation`
+(`.claude/skills/spec-implementation`). Como este repositório não usa Linear, o prompt indica o
+arquivo local como fonte da spec.
+
+```text
+Implemente o refinement tasks/refinements/reserva-recursos-escritorio.md usando a skill
+spec-implementation. Não há integração com o Linear neste repositório: use o arquivo local do
+refinement como fonte da spec e marque as tasks como [x] no próprio arquivo conforme concluir.
+
+Siga o breakdown em blocos, com checkpoint entre eles, cada um em sua branch a partir da develop
+(gitflow em .claude/rules/gitflow.mdc):
+1. Backend (T-01 a T-16 e T-34) em feature/reserva-recursos-escritorio
+2. Frontend (T-17 a T-26) em feature/reserva-recursos-escritorio-web
+3. Testes (T-27 a T-33) em feature/reserva-recursos-escritorio-tests
+
+Respeite as decisões de arquitetura (D-XX) e os critérios de aceitação (AC-XX / EC-XX) do
+refinement. Ao fim de cada bloco, rode pnpm typecheck, pnpm lint e pnpm test e me mostre o
+resultado antes de seguir para o próximo.
+```
+
+Depois da implementação, a conformidade com a spec pode ser auditada com a skill `spec-review`
+(prompt: `Faça o spec review de reserva-recursos-escritorio contra o refinement local`). O
+relatório gerado está em `tasks/reviews/reserva-recursos-escritorio.md`, na `develop`.
+
+### Ver a versão implementada (develop)
+
+```bash
+git fetch origin
+git checkout develop
+
+cp .env.example .env    # a develop adiciona E2E_DATABASE_URL; se já tinha .env, copie essa variável
+pnpm install
+pnpm db:up              # sobe o Postgres
+pnpm db:migrate         # aplica as migrations da feature
+pnpm --filter @reseerve/api admin:create --email admin@empresa.com --name "Admin"
+pnpm dev                # API em :3333 e Web em :5173
+```
+
+Abra http://localhost:5173 e entre com o admin criado (a senha é pedida no terminal pelo
+`admin:create`, ou lida de `ADMIN_PASSWORD`). A partir dele você cadastra locais e recursos, convida
+colaboradores e faz reservas. Os demais usuários entram pelo link de convite.
+
+Para rodar as suítes na `develop`:
+
+```bash
+pnpm test               # Vitest: shared, api e web
+pnpm --filter @reseerve/e2e exec playwright install chromium   # só na primeira vez
+pnpm test:e2e           # Playwright
+```
+
+O README da `develop` documenta o restante (primeiro admin, banco do E2E e helpers de teste).
+
 ## Estrutura
 
 ```
